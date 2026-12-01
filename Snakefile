@@ -11,53 +11,54 @@ MIN_DATE =              "1950-01-01"    # all sequences collected beforehand wil
 MIN_LENGTH =            "6000"          # is 6000 bp for whole genome build on Nextstrain
 MAX_SEQS =              "1000"         # TODO: set lower to subsample the tree
 ROOTING =               "ancestral_sequence"  # mid_point, outgroup, reference, ancestral sequence
-ID_FIELD=               "accession"     # either accession or strain, used for meta-id-column in augur
+ID_FIELD=               "accession" # either accession or strain, used for meta-id-column in augur
+RECOMBINANT_CLADES =    []  # clades treated as recombinant forms (RFs)
+
+# Set the paths
+SEQUENCES =             "data/sequences.fasta"
+METADATA =              "data/metadata.tsv"
+
+GFF_PATH =              "dataset/genome_annotation.gff3" 
+PATHOGEN_JSON =         "dataset/pathogen.json"
+README_PATH =           "dataset/README.md"
+CHANGELOG_PATH =        "dataset/CHANGELOG.md"
+REFERENCE_PATH =        "dataset/reference.fasta"
+
+GENBANK_PATH =          "resources/reference.gbk"
+AUSPICE_CONFIG =        "resources/auspice_config.json"
+EXCLUDE =               "resources/exclude.txt"
+CLADES =                "resources/clades.tsv"
+ACCESSION_STRAIN =      "resources/accession_strain.tsv"
+INCLUDE_EXAMPLES =      "resources/include_examples.txt"
+COLORS =                "resources/colors.tsv"
+COLORS_SCHEMES =        "resources/color_schemes.tsv"
+INFERRED_ANCESTOR =     "resources/inferred-root.fasta"
+
+# Testing resources
+NON_TARGET_SEQUENCES =  "testing/non-EV-A_sequence.fasta"  # sequences from other species, used as negative controls
+RELATED_SPECIES_FASTA = "testing/EV_A.fasta"                # other serotypes of the same species (skips NCBI fetch if present)
+NEXCLADE_TEST_PATH =    "test_out/nextclade"
 
 # Test rule parameters (rule `test`) - species-specific, override per virus/species
-VIRUS_ABBREV =           "CVA10"     # short abbreviation for the target virus, used in test sequence labels/filenames
+VIRUS_ABBREV =           "CVA10"    # short abbreviation for the target virus, used in test sequence labels/filenames
 SPECIES_TAXID =          "138948"    # NCBI taxon ID for the species the target virus belongs to (used to fetch other serotypes of the same species for recombination tests)
 RELATED_SPECIES_LABEL =  "EV-A"      # optional: label for a closely related species to flag separately in the test QC breakdown (set to "" to disable)
-RECOMBINANT_CLADES = []
+
+# Fragment benchmark design (rules `test` / `test_clades`).
+FRAGMENT_GENES =         ["VP1", "3D"]   # currently only genes annotated in the GFF3 are supported
+FRAGMENT_LENGTHS =       [100, 150, 200, 300, 500, 700, 1000, 1500, 2500, 3000]
+FRAGMENT_DIVERGENCE =    [0.01]          # divergence levels for mutated fragments
 
 FETCH_SEQUENCES = True              # whether to fetch sequences from NCBI Virus via ingest workflow
 STATIC_ANCESTRAL_INFERRENCE = True  # whether to use the static inferred ancestral sequence
 INFERRENCE_RERUN = False            # whether to rerun the inference of the ancestral sequence worfkflow (inferred-root)
 
-# -----------------------------------------------------------------------------
-# Paths
-# -----------------------------------------------------------------------------
-# Define all input and resource file locations.
-
-SEQUENCES =             "data/sequences.fasta"              # Input nucleotide sequences in FASTA format.
-METADATA =              "data/metadata.tsv"                 # Associated sequence metadata in TSV format.
-
 INFERRED_SEQ_PATH = "results/sequences_with_ancestral.fasta" if STATIC_ANCESTRAL_INFERRENCE else SEQUENCES
 INFERRED_META_PATH = "results/metadata_with_ancestral.tsv" if STATIC_ANCESTRAL_INFERRENCE else "results/metadata.tsv"
 
-GFF_PATH =              "dataset/genome_annotation.gff3"    # Reference genome annotation in GFF3 format.
-PATHOGEN_JSON =         "dataset/pathogen.json"             # Pathogen definition file for Nextclade QC and alignment.
-README_PATH =           "dataset/README.md"                 # Dataset description and usage notes.
-CHANGELOG_PATH =        "dataset/CHANGELOG.md"              # Log of dataset releases and version history.
-REFERENCE_PATH =        "dataset/reference.fasta"           # Reference genome sequence in FASTA format.
-
-AUSPICE_CONFIG =        "resources/auspice_config.json"     # Configuration for Auspice visualization.
-EXCLUDE =               "resources/exclude.txt"             # List of sequences to exclude from the build.
-CLADES =                "resources/clades.tsv"              # Clade definitions for Nextclade/Nextstrain builds.
-ACCESSION_STRAIN =      "resources/accession_strain.tsv"    # Optional mapping of accession to corrected strain names
-INCLUDE_EXAMPLES =      "resources/include_examples.txt"    # List of sequences to include in example sequences (rule subsample_example_sequences)
-COLORS =                "resources/colors.tsv"              # Color assignments for metadata fields.
-COLORS_SCHEMES =        "resources/color_schemes.tsv"       # Preset color schemes for Auspice.
-GENBANK_PATH =          "resources/reference.gbk"           # Reference genome in GenBank format (for gene mapping)
-INFERRED_ANCESTOR =     "resources/inferred-root.fasta"     # Inferred ancestral sequence (used as alternative reference)
-
-# Testing resources
-NON_TARGET_SEQUENCES =  "testing/non-EV-A_sequence.fasta"  # sequences from other species, used as negative controls
-RELATED_SPECIES_FASTA = "testing/EV_A.fasta"                # other serotypes of the same species (skips NCBI fetch if present)
-
-# -----------------------------------------------------------------------------
-
-configfile: PATHOGEN_JSON
 include: "scripts/workflow_messages.snkm"
+configfile: PATHOGEN_JSON
+
 
 # -----------------------------------------------------------------------------
 # Workflow Rules
@@ -68,11 +69,10 @@ include: "scripts/workflow_messages.snkm"
 rule all:
     input:
         auspice = "results/auspice.json",
-        augur_jsons = "test_out/",
         data = "dataset.zip",
         seqs = "results/example_sequences.fasta",
-        json = "out-dataset/pathogen.json",
         file = "results/virus_properties.json",
+        json = "out-dataset/pathogen.json",
         **({"root": INFERRED_ANCESTOR} if STATIC_ANCESTRAL_INFERRENCE else {})
 
 rule viz:
@@ -83,6 +83,13 @@ rule serve:
     input: "out-dataset/pathogen.json","out-dataset/tree.json", "results/virus_properties.json"
     params: "out-dataset"
     shell: "serve --cors {params} -l 3000"
+
+rule test_all:
+    input:
+        "test_out/all_test_sequences.fasta",
+        "test_out/nextclade/nextclade.tsv",
+        "test_out/clades/clade_assignment_summary.tsv",
+
 
 if FETCH_SEQUENCES == True:
     rule fetch:
@@ -644,7 +651,7 @@ rule mutLabels:
     params:
         min_proportion = 0.2,
         high_threshold_proportion = 0.60,
-        clades_high_threshold = ["A","B","C"],
+        clades_high_threshold = ["B1a","B1b","B1c"],
         clades_to_drop = ["unassigned"],
     output:
         clade_meta = "results/clades_mut_metadata.tsv",
@@ -674,83 +681,117 @@ rule mutLabels:
         zip -rj dataset.zip  out-dataset/*
         """
 
-
-rule test:
+rule create_test:
     input:
-        dataset = rules.assemble_dataset.output.dataset_zip,    # output dataset
         sequences = SEQUENCES,                                  # NCBI sequences
-        ex_sequences = rules.assemble_dataset.output.sequences, # example sequences
-        nextstrain = "testing/nextstrain_vp1_metadata.tsv",     # Nextstrain VP1 assignment
         clades = "results/clades_metadata.tsv",                 # Table containing clades and accession
+        reference = REFERENCE_PATH,                                  # reference sequence
+        gff = GFF_PATH,                                          # reference annotation
         non_targets = NON_TARGET_SEQUENCES,                      # sequences from other species (negative controls)
         related_species = RELATED_SPECIES_FASTA if os.path.exists(RELATED_SPECIES_FASTA) else [],  # or we do a Entrez with the taxonid
-        reference = REFERENCE_PATH,
+        muts = rules.mutLabels.output.newly_relevant
+    output:
+        test_sequences = "test_out/all_test_sequences.fasta",
+        fragments = "test_out/fragments.fasta",
+        nextstrain_meta_file = "test_out/nextstrain_vp1_metadata.tsv",
+        filtered_seq = "test_out/fitered_nextstrain_seq.fasta",
+        path_blastdb = directory("test_out/blast"),
+        recombinants = "test_out/recombinants.fasta",
+    params:
+        seed = 42,                                              # random seed number
+        species_taxid = SPECIES_TAXID,                          # taxid of the species the target virus belongs to
+        virus = config["attributes"]["name"],                   # virus name
+        genes = " ".join(FRAGMENT_GENES),                       # currently only genes supported
+        lengths = " ".join(str(l) for l in FRAGMENT_LENGTHS),   # fragment lengths
+        divergence = " ".join(str(d) for d in FRAGMENT_DIVERGENCE),  # divergence threshold for fragment generation
+
+    log:
+        "logs/create_test.log"
+    shell:
+        """
+        mkdir -p test_out
+
+        # Generate test sequences
+        python scripts/generate_test_sequences.py \
+            --sequences {input.sequences} \
+            --gff {input.gff} \
+            --reference {input.reference} \
+            --clades {input.clades} \
+            --ev-fasta {input.related_species} \
+            --taxid {params.species_taxid} \
+            --virus "{params.virus}" \
+            --genes {params.genes} \
+            --lengths {params.lengths} \
+            --blastdb {output.path_blastdb} \
+            --div {params.divergence} \
+            --nextstrain-file-path {output.nextstrain_meta_file} \
+            --output-fragments {output.fragments} \
+            --filtered-seq {output.filtered_seq} \
+            --output-recombinants {output.recombinants} \
+            --output-ev test_out/related_species_fetched.fasta \
+            --seed {params.seed}
+        
+        # Use provided related-species sequences if available, else use fetched
+        if [ -f "{input.related_species}" ]; then
+            RELATED_FILE="{input.related_species}"
+        else
+            RELATED_FILE="test_out/related_species_fetched.fasta"
+        fi
+
+        # Filter input sequences to >100 nt, then randomly subsample to 2,000
+        seqkit seq -m 101 {input.sequences} \
+            | seqkit sample -n 2000 -s {params.seed} > test_out/sequences_subset.fasta
+
+        # Combine all test sequences
+        cat test_out/sequences_subset.fasta \
+            test_out/fragments.fasta \
+            test_out/recombinants.fasta \
+            {input.non_targets} \
+            "$RELATED_FILE" > {output.test_sequences}
+        """
+
+
+rule analyze_test:
+    input:
+        dataset = rules.assemble_dataset.output.dataset_zip,
+        sequences = rules.create_test.output.test_sequences,            # NCBI sequences + fragments + recombinants + non-targets + related species
+        nextstrain = rules.create_test.output.nextstrain_meta_file,     # Nextstrain VP1 assignment
         tree = "out-dataset/tree.json",
         properties = "results/virus_properties.json",
+        reference = REFERENCE_PATH,
     output:
-        output = directory("test_out"),
+        nextclade_dir = directory(NEXCLADE_TEST_PATH),
+        nextclade_tsv = f"{NEXCLADE_TEST_PATH}/nextclade.tsv",
+        qc_plot = f"{NEXCLADE_TEST_PATH}/test_sequences_qc_distribution.png",
     params:
         do_alignment = "False",                                 # set to True to test the alignment of fragments (will run mafft on the fragments and reference)
         seed = 42,                                              # random seed number
-        species_taxid = SPECIES_TAXID,                          # taxid of the species the target virus belongs to
         seedCover = config["alignmentParams"]["minSeedCover"],  # min-seed-match
         virus = config["attributes"]["name"],                   # virus name
         abbrev = VIRUS_ABBREV,
         related_label = RELATED_SPECIES_LABEL,                  # closely related species to flag separately (optional)
         related_patterns = ["EV-A,CVA"],
-        fragment_genes = ["VP1", "3D"]                          # currently only genes supported
+    benchmark:
+        "benchmarks/analyze_test.tsv"
     log:
-        "test_out/test.log"
+        "logs/test_dataset.log"
     shell:
         """
-        mkdir -p {output.output}
-
-        # Generate test sequences
-        python scripts/generate_test_sequences.py \
-            --sequences {input.sequences} \
-            --nextstrain {input.nextstrain} \
-            --clades {input.clades} \
-            --ev {input.related_species} \
-            --taxid {params.species_taxid}\
-            --virus "{params.virus}"\
-            --output-fragments {output.output}/fragments.fasta \
-            --output-recombinants {output.output}/recombinants.fasta \
-            --output-ev {output.output}/related_species_fetched.fasta \
-            --seed {params.seed}
-
-        # Use provided related-species sequences if available, else use fetched
-        if [ -f "{input.related_species}" ]; then
-            RELATED_FILE="{input.related_species}"
-        else
-            RELATED_FILE="{output.output}/related_species_fetched.fasta"
-        fi
-
-        # Filter input sequences to >100 nt, then randomly subsample to 10,000
-        seqkit seq -m 101 {input.sequences} \
-            | seqkit sample -n 5000 -s {params.seed} > {output.output}/sequences_subset.fasta
-
-        # Combine all test sequences
-        cat {output.output}/sequences_subset.fasta \
-            {output.output}/fragments.fasta \
-            {output.output}/recombinants.fasta \
-            {input.non_targets} \
-            "$RELATED_FILE" > {output.output}/all_test_sequences.fasta
-
         # Run Nextclade
         echo "\nRunning Nextclade3 on all test sequences..."
         time nextclade3 run \
             --input-dataset {input.dataset} \
-            --output-all {output.output} \
-            {output.output}/all_test_sequences.fasta \
+            --output-all {output.nextclade_dir} \
+            {input.sequences} \
             > {log} 2>&1
         echo "\nNextclade3 run completed. Log written to {log}."
 
         # Parse results
         python scripts/parse_nextclade_log.py \
             --log-file {log} \
-            --fasta-file {output.output}/all_test_sequences.fasta \
-            --tsv-file {output.output}/nextclade.tsv \
-            --output-dir {output.output} \
+            --fasta-file {input.sequences} \
+            --tsv-file {output.nextclade_dir}/nextclade.tsv \
+            --output-dir {output.nextclade_dir} \
             --virus-name "{params.virus}" \
             --tree-file {input.tree} \
             --short-name {params.abbrev} \
@@ -761,43 +802,56 @@ rule test:
 
         # Optional: align failed sequences with MAFFT
         if [ "{params.do_alignment}" = "True" ]; then
-            mafft --thread 9 --addfragments {output.output}/failed_sequences.fasta {input.reference} > {output.output}/failed_sequences_aligned.fasta
+            mafft --thread 9 --addfragments test_out/failed_sequences.fasta {input.reference} > test_out/failed_sequences_aligned.fasta
         fi
         """
 
-## Test clade assignment
+## Test clade assignment: Nextclade vs Nextstrain on the same fragments
 rule test_clades:
     input:
         dataset = rules.assemble_dataset.output.dataset_zip,
-        fragments = "test_out/fragments.fasta",
-        rivm_results = "testing/rivm_results.csv",
+        fragments = rules.create_test.output.fragments,
+        sequences = rules.create_test.output.test_sequences,
+        gff =GFF_PATH,
+        nextstrain = rules.create_test.output.nextstrain_meta_file,
     output:
-        report = "test_out/clade_assignment_report.tsv",
-        summary = "test_out/clade_assignment_summary.tsv"
+        dir = directory("test_out/clades/nextclade"),
+        report = "test_out/clades/clade_assignment_report.tsv",
+        summary = "test_out/clades/clade_assignment_summary.tsv",
+        table_class = "test_out/clades/table_clade_by_class.tsv",
+        table_length = "test_out/clades/table_clade_by_length.tsv",
     params:
-        recombinant_clades = ",".join(RECOMBINANT_CLADES)
+        recombinant_clades = ",".join(RECOMBINANT_CLADES),
+        virus = VIRUS_ABBREV,
+    benchmark:
+        "benchmarks/test_clades.tsv"
     log:
-        "test_out/clade_assignment.log"
+        "logs/clade_assignment.log"
     shell:
         """
-        mkdir -p test_out/clade_assignment_results
+        mkdir -p {output.dir}
 
-        time nextclade3 run \
+        /usr/bin/time -v -o benchmarks/nextclade_fragments.time \
+            nextclade3 run \
             --input-dataset {input.dataset} \
-            --output-all test_out/clade_assignment_results \
+            --output-all {output.dir} \
             {input.fragments} > {log} 2>&1
 
         python scripts/compare_clade_assignments.py \
-            test_out/clade_assignment_results/nextclade.tsv \
-            {input.rivm_results} \
-            {output.report} \
-            "{params.recombinant_clades}" \
-            {output.summary}
+            --nextclade {output.dir}/nextclade.tsv \
+            --nextstrain {input.nextstrain} \
+            --virus "{params.virus}" \
+            --recombinant-clades "{params.recombinant_clades}" \
+            --report {output.report} \
+            --summary {output.summary} \
+            --table-class {output.table_class} \
+            --table-length {output.table_length}
         """
+
 
 rule clean:
     shell:
         """
-        rm ingest/data/*.* data/*
-        rm -r results out-dataset test_out dataset.zip tmp
+        rm -v ingest/data/*.* data/*.*
+        rm -rv results out-dataset test_out dataset.zip tmp ingest/data/nextclade_data
         """
