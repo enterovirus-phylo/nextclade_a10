@@ -42,6 +42,34 @@ def parse_nextclade_log(log_file):
     
     return failed_sequences, coverage_pcts
 
+def extract_seed_cover_per_sequence(log_file):
+    """
+    Map each sequence that failed alignment to the seed cover (%) reported in the log.
+
+    Unlike parse_nextclade_log(), IDs and coverage stay paired. Sequences that failed
+    for another reason (too short, no seed matches) are mapped to None, because they
+    fail at any min-seed-cover value. IDs are cleaned the same way as in parse_nextclade_log().
+
+    Returns:
+        dict: {seq_id: float coverage percentage or None}
+    """
+    id_pattern = re.compile(r"In sequence #\d+ '([^']+)'")
+    coverage_pattern = re.compile(r"seed alignment covers ([\d.]+)% of the query sequence")
+
+    seed_cover = {}
+    with open(log_file) as f:
+        for line in f:
+            if "[W]" not in line or "Unable to align" not in line:
+                continue
+            seq_match = id_pattern.search(line)
+            if not seq_match:
+                continue
+            clean_id = seq_match.group(1).split()[0].split('|')[0]
+            cov_match = coverage_pattern.search(line)
+            seed_cover[clean_id] = float(cov_match.group(1)) if cov_match else None
+
+    return seed_cover
+
 def extract_qualifying_sequences_table(log_file):
     """
     Build a table of failed sequences worth reviewing manually:
@@ -370,10 +398,12 @@ def summarize_results(failed_sequences, coverage_pcts, total_sequences, seq_leng
         median_len_idx = len(sorted_len) // 2
         print(f"  Median: {sorted_len[median_len_idx]} bp")
     
-    print(f"\nQC Overall Status (all sequences):")
-    for status in ['good', 'mediocre', 'bad', 'failed']:
+    print(f"\nQC Overall Status (aligned sequences, excluding failed):")
+    table_statuses = ['good', 'mediocre', 'bad']
+    n_aligned = sum(all_qc_counter.get(s, 0) for s in table_statuses)
+    for status in table_statuses:
         count = all_qc_counter.get(status, 0)
-        pct = 100 * count / len(all_qc_status) if all_qc_status else 0
+        pct = 100 * count / n_aligned if n_aligned else 0
         print(f"  {status:10}: {count:5} ({pct:5.1f}%)")
     
     print(f"{'='*60}\n")
