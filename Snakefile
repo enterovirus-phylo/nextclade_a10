@@ -390,6 +390,21 @@ rule exclude:
         rm tmp.o          
         """
 
+rule mask_regions:
+    message:
+        """
+        Masking leading and trailing gaps in the alignment with N
+        """
+    input:
+        alignment = rules.exclude.output.filtered_sequences
+    output:
+        masked_alignment = "results/masked_aligned.fasta"
+    shell:
+        """
+        python scripts/mask-gaps.py \
+            --input {input.alignment} \
+            --output {output.masked_alignment}
+        """
 
 rule tree:
     message:
@@ -397,7 +412,7 @@ rule tree:
         Creating a maximum likelihood tree
         """
     input:
-        alignment = rules.exclude.output.filtered_sequences,
+        alignment = rules.mask_regions.output.masked_alignment,
     output:
         tree = "results/tree_raw.nwk",
     threads: workflow.cores
@@ -412,7 +427,7 @@ rule tree:
 rule refine:
     input:
         tree = rules.tree.output.tree,
-        alignment = rules.exclude.output.filtered_sequences,
+        alignment = rules.mask_regions.output.masked_alignment,
     output:
         tree = "results/tree.nwk",
         node_data = "results/branch_lengths.json",
@@ -432,7 +447,7 @@ rule refine:
 rule ancestral:
     input:
         tree=rules.refine.output.tree,
-        alignment=rules.exclude.output.filtered_sequences,
+        alignment=rules.mask_regions.output.masked_alignment,
         annotation=GENBANK_PATH,
         ref = REFERENCE_PATH,
     output:
