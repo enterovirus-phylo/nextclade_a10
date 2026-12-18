@@ -25,23 +25,31 @@
     "minMatchLength": 30,
     "allowedMismatches": 15,
     "minLength": 100,
-    "minSeedCover": 0.84,
+    "minSeedCover": 0.82,
     "retryReverseComplement": true,
     "gapAlignmentSide": "left",
     "penaltyGapEnterCds": 6
   },
   "defaultCds": "VP1",
+  "recombination": {
+    "enabled": true,
+    "gamma": 1.35e-06,
+    "muW": 0.006168,
+    "muR": 0.15,
+    "minRegionLength": 250,
+    "maxRegionMissingFraction": 0.5,
+    "maxRecombinantFraction": 0.667
+  },
   "compatibility": {
     "cli": "3.0.0",
     "web": "3.0.0"
   },
   "mutLabels": {
-    "nucMutLabelMap": {
-    }
+    "nucMutLabelMap": {}
   },
-  "meta": { 
-    "bugs": "https://github.com/enterovirus-phylo/nextclade_a10/issues", 
-    "source code": "https://github.com/enterovirus-phylo/nextclade_a10" 
+  "meta": {
+    "bugs": "https://github.com/enterovirus-phylo/nextclade_a10/issues",
+    "source code": "https://github.com/enterovirus-phylo/nextclade_a10"
   },
   "qc": {
     "frameShifts": {

@@ -1,0 +1,16 @@
+# Recombination candidates (screen of 2026-12-16, scripts/hmm_eval.py with the
+# "recombination" parameters in dataset/pathogen.json). Read by augur filter --exclude.
+# Sequences shorter than 3000 nt are not listed: a breakpoint call on a short
+# fragment is not interpretable. All listed candidates as sequences:
+# tmp/recombinant_candidates.fasta
+#
+# No donor has been identified for either of these. The HMM only reports a stretch
+# carrying far more private mutations than the rest of the sequence; contamination,
+# chimeric assembly and poor alignment give the same signal. Confirm with BLAST of
+# the flagged region, RDP or 3SEQ before citing them as recombination events.
+
+# Chu et al., China 2022 -- 7403 nt, region 5919-7341, density 0.207 (3.3x)
+PV693695
+
+# Yadav et al., India 2012 -- 7394 nt, region 3030-7409, density 0.098 (1.6x),
+MH118053

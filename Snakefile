@@ -364,6 +364,7 @@ rule exclude:
         outliers = rules.get_outliers.output.outliers,
         example = INCLUDE_EXAMPLES,
         include = rules.add_reference_to_include.output,
+        recombinant = "resources/recombination.tsv",  # recombination screen, see file header
     params:
         strain_id_field = ID_FIELD,
     output:
@@ -377,7 +378,7 @@ rule exclude:
             --sequence-index {input.sequence_index} \
             --metadata {input.metadata} \
             --metadata-id-columns {params.strain_id_field} \
-            --exclude {input.exclude} {input.outliers} {input.example} \
+            --exclude {input.exclude} {input.outliers} {input.example} {input.recombinant} \
             --output-sequences {output.filtered_sequences} \
             --output-metadata tmp.o \
             --output-strains {output.strains}
@@ -596,6 +597,7 @@ rule subsample_example_sequences:
         exclude = EXCLUDE,
         outliers = rules.get_outliers.output.outliers,
         incl_examples = INCLUDE_EXAMPLES,
+        recombinant = "resources/recombination.tsv",  # recombination screen: candidates + triage (see rule get_recombinants)
         clades =  rules.extract_clades_tsv.output.tsv,
         tree_strains = "results/tree_strains.txt",  # strains in the tree
     output:
@@ -614,7 +616,7 @@ rule subsample_example_sequences:
             --metadata {output.tmp} \
             --metadata-id-columns {params.strain_id_field} \
             --min-length 3000 \
-            --include {input.incl_examples} \
+            --include {input.incl_examples} {input.recombinant} \
             --exclude {input.exclude} {input.outliers} \
             --exclude-ambiguous-dates-by year \
             --exclude-where clade=A clade=B2 clade=D clade=E\
